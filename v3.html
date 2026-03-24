@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>先机参谋 — 增长决策 Agent</title>
+<style>
+:root{
+  --c0:#03060f;--c1:#06090f;--c2:#0a0f1e;
+  --ink:#edf2ff;--ink2:#8899bb;--ink3:#3a4a6a;
+  --vi:#6366f1;--vi2:#818cf8;--cy:#00d4ff;--cy2:#67e8f9;
+  --gr:#00ff88;--em:#f59e0b;--re:#ff4466;--pu:#a855f7;
+  --border:rgba(99,102,241,.2);
+  --glow-vi:0 0 40px rgba(99,102,241,.5);
+  --glow-cy:0 0 40px rgba(0,212,255,.4);
+  --glow-gr:0 0 40px rgba(0,255,136,.4);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--c0);color:var(--ink);
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  overflow-x:hidden;line-height:1.7;
+}
+a{color:inherit;text-decoration:none}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:linear-gradient(var(--vi),var(--cy))}
+
+/* ─── STAGE TAGS ─── */
+.stags{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.4rem}
+.stag{
+  display:inline-flex;align-items:center;gap:.38rem;
+  padding:.38rem .9rem;border-radius:8px;
+  font-size:.8rem;font-weight:600;
+  color:var(--ink2);background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.08);
+  transition:border-color .2s,color .2s,background .2s;
+}
+.stag:hover{border-color:rgba(255,255,255,.2);color:var(--ink);background:rgba(255,255,255,.07)}
+.stag .si{font-size:1rem}
+
+/* ─── PAIN VISUAL ─── */
+.pain-visual{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:1px;margin-top:3.5rem;
+  background:rgba(255,68,102,.12);
+  border:1px solid rgba(255,68,102,.18);
+  border-radius:20px;overflow:hidden;
+}
+@media(max-width:640px){.pain-visual{grid-template-columns:1fr}}
+.prow{
+  display:flex;align-items:center;gap:1.1rem;
+  padding:1.6rem 1.75rem;background:var(--c0);
+  transition:background .25s;
+}
+.prow:hover{background:rgba(255,68,102,.05)}
+.prow-ic{font-size:2.2rem;flex-shrink:0;line-height:1}
+.prow-ttl{font-size:1rem;font-weight:800;margin-bottom:.22rem}
+.prow-sub{font-size:.8rem;color:var(--ink3);line-height:1.45}
+
+/* ─── SCROLL PROGRESS ─── */
+#prog{
+  position:fixed;top:0;left:0;z-index:999;height:2px;width:0;
+  background:linear-gradient(90deg,var(--vi),var(--cy),var(--gr));
+  box-shadow:0 0 10px rgba(0,212,255,.6);
+  transition:width .08s linear;
+}
+
+/* ─── NAV ─── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 6%;height:64px;
+  background:rgba(3,6,15,.6);
+  backdrop-filter:blur(32px) saturate(1.8);
+  border-bottom:1px solid rgba(99,102,241,.15);
+}
+.nav-logo{
+  font-size:1.15rem;font-weight:900;letter-spacing:.04em;
+  background:linear-gradient(110deg,#c7d2fe,var(--cy));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  position:relative;
+}
+.nav-logo::after{
+  content:'BETA';
+  position:absolute;top:-4px;right:-36px;
+  font-size:.45rem;font-weight:800;letter-spacing:.1em;
+  color:var(--gr);border:1px solid rgba(0,255,136,.4);
+  padding:.1rem .3rem;border-radius:4px;
+  -webkit-text-fill-color:var(--gr);
+}
+.nav-links{display:flex;gap:1.75rem}
+.nav-links a{font-size:.82rem;color:var(--ink2);transition:color .2s}
+.nav-links a:hover{color:var(--cy)}
+.nav-btn{
+  position:relative;overflow:hidden;
+  color:#fff;padding:.45rem 1.3rem;border-radius:9px;
+  font-size:.82rem;font-weight:700;
+  background:linear-gradient(135deg,var(--vi),var(--pu));
+  box-shadow:0 0 24px rgba(99,102,241,.5);
+  transition:box-shadow .2s,transform .2s;
+}
+.nav-btn:hover{box-shadow:0 0 40px rgba(99,102,241,.8),0 0 80px rgba(168,85,247,.3);transform:translateY(-1px)}
+@media(max-width:860px){.nav-links{display:none}}
+
+/* ─── SECTIONS ─── */
+.sec{padding:130px 6%}
+.wrap{max-width:1140px;margin:0 auto}
+
+/* ─── HERO ─── */
+#hero{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:160px 6% 100px;
+  position:relative;overflow:hidden;
+}
+#hero-canvas{position:absolute;inset:0;z-index:0}
+.hero-inner{position:relative;z-index:1;max-width:980px}
+
+/* Animated gradient border badge */
+.hero-badge{
+  display:inline-flex;align-items:center;gap:.55rem;
+  padding:.45rem 1.25rem;border-radius:24px;margin-bottom:2.5rem;
+  position:relative;font-size:.78rem;color:var(--cy);font-weight:700;letter-spacing:.05em;
+  animation:fadeDown .8s ease both;
+}
+.hero-badge::before{
+  content:'';position:absolute;inset:0;border-radius:24px;
+  padding:1px;
+  background:linear-gradient(90deg,var(--vi),var(--cy),var(--gr),var(--vi));
+  background-size:300% 100%;
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  animation:border-move 4s linear infinite;
+}
+.hero-badge-bg{
+  position:absolute;inset:0;border-radius:24px;
+  background:rgba(99,102,241,.07);
+}
+@keyframes border-move{to{background-position:300% 0}}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+
+/* MEGA hero headline */
+h1.hero-h{
+  font-size:clamp(3.5rem,9vw,7rem);
+  font-weight:900;line-height:.96;letter-spacing:-.035em;
+  margin-bottom:1.75rem;
+}
+.h-line1{
+  display:block;
+  animation:slideUp .9s .15s cubic-bezier(.16,1,.3,1) both;
+}
+.h-line2{
+  display:block;position:relative;
+  animation:slideUp .9s .28s cubic-bezier(.16,1,.3,1) both;
+}
+.word-glow{
+  background:linear-gradient(135deg,#c7d2fe 0%,var(--cy) 50%,var(--gr) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 30px rgba(0,212,255,.5));
+  background-size:200% 200%;
+  animation:grad-shift 4s ease-in-out infinite alternate;
+}
+@keyframes grad-shift{
+  from{background-position:0% 0%}
+  to{background-position:100% 100%}
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:translateY(0)}}
+
+.hero-desc{
+  font-size:clamp(1.05rem,2.2vw,1.3rem);color:var(--ink2);
+  max-width:640px;margin:0 auto 3rem;line-height:1.8;
+  animation:slideUp .9s .42s cubic-bezier(.16,1,.3,1) both;
+}
+.hero-desc strong{color:var(--ink);font-weight:700}
+
+.hero-ctas{
+  display:flex;gap:1.1rem;justify-content:center;flex-wrap:wrap;
+  animation:slideUp .9s .54s cubic-bezier(.16,1,.3,1) both;
+}
+.btn-p{
+  position:relative;overflow:hidden;
+  color:#fff;padding:.9rem 2.5rem;border-radius:12px;
+  font-size:1.05rem;font-weight:800;letter-spacing:.01em;
+  background:linear-gradient(135deg,var(--vi),var(--pu));
+  box-shadow:0 8px 40px rgba(99,102,241,.5),0 0 0 1px rgba(99,102,241,.4);
+  transition:transform .2s,box-shadow .2s;
+}
+.btn-p::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.2),transparent);
+  opacity:0;transition:opacity .2s;
+}
+.btn-p:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 16px 56px rgba(99,102,241,.7),0 0 80px rgba(168,85,247,.4)}
+.btn-p:hover::after{opacity:1}
+.btn-s{
+  background:rgba(255,255,255,.04);border:1px solid rgba(0,212,255,.3);
+  color:var(--cy);padding:.9rem 2.5rem;border-radius:12px;
+  font-size:1.05rem;font-weight:700;backdrop-filter:blur(8px);
+  transition:background .2s,border-color .2s,box-shadow .2s;
+}
+.btn-s:hover{background:rgba(0,212,255,.08);border-color:rgba(0,212,255,.6);box-shadow:0 0 30px rgba(0,212,255,.2)}
+
+/* Stats */
+.hero-stats{
+  display:flex;gap:4rem;justify-content:center;flex-wrap:wrap;
+  margin-top:5rem;padding-top:3.5rem;
+  border-top:1px solid rgba(99,102,241,.15);
+  animation:slideUp .9s .66s cubic-bezier(.16,1,.3,1) both;
+}
+.hstat{text-align:center}
+.hstat-n{
+  font-size:2.8rem;font-weight:900;
+  background:linear-gradient(120deg,var(--vi2),var(--cy));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  line-height:1;
+}
+.hstat-l{font-size:.73rem;color:var(--ink3);margin-top:.35rem;letter-spacing:.05em;text-transform:uppercase}
+
+/* scroll mouse */
+.scroll-ind{
+  position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:.5rem;
+  color:var(--ink3);font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;
+  animation:fadeIn 1s 1.2s both;z-index:1;
+}
+.scroll-ind .mouse{
+  width:22px;height:36px;border:1.5px solid rgba(0,212,255,.3);border-radius:11px;
+  display:flex;justify-content:center;padding-top:6px;
+}
+.scroll-ind .wheel{
+  width:3px;height:7px;background:var(--cy);border-radius:2px;
+  box-shadow:0 0 6px var(--cy);
+  animation:wheel 1.6s ease-in-out infinite;
+}
+@keyframes wheel{0%,100%{transform:translateY(0);opacity:1}60%{transform:translateY(10px);opacity:0}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ─── TICKER ─── */
+.ticker-wrap{
+  overflow:hidden;
+  background:linear-gradient(90deg,var(--c0),var(--c2),var(--c0));
+  border-top:1px solid rgba(0,212,255,.12);
+  border-bottom:1px solid rgba(0,212,255,.12);
+  padding:.8rem 0;
+}
+.ticker{
+  display:flex;gap:3rem;white-space:nowrap;width:max-content;
+  animation:ticker 24s linear infinite;
+}
+.ticker:hover{animation-play-state:paused}
+.ti{
+  display:inline-flex;align-items:center;gap:.7rem;
+  font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink3);
+}
+.ti .sep{color:var(--cy);opacity:.7;text-shadow:0 0 8px var(--cy)}
+@keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ─── PROBLEM ─── */
+#problem{background:var(--c0);overflow:hidden;position:relative}
+#problem::before{
+  content:'';position:absolute;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  width:800px;height:800px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,68,102,.04),transparent 70%);
+  pointer-events:none;
+}
+.prob-headline{
+  font-size:clamp(2rem,5vw,4rem);font-weight:900;line-height:1.1;
+  margin-bottom:2rem;
+}
+.prob-red{
+  color:var(--re);
+  text-shadow:0 0 40px rgba(255,68,102,.6);
+  display:inline-block;
+  animation:flicker 5s infinite;
+}
+@keyframes flicker{
+  0%,90%,100%{opacity:1}
+  92%{opacity:.7}
+  94%{opacity:1}
+  96%{opacity:.5}
+  98%{opacity:1}
+}
+.pain-cards{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;
+  margin-top:3rem;
+}
+@media(max-width:700px){.pain-cards{grid-template-columns:1fr}}
+.pain-card{
+  position:relative;overflow:hidden;
+  background:rgba(255,68,102,.04);
+  border:1px solid rgba(255,68,102,.15);
+  border-radius:16px;padding:1.75rem;
+  transition:border-color .3s,transform .3s,box-shadow .3s;
+}
+.pain-card:hover{
+  border-color:rgba(255,68,102,.4);transform:translateY(-4px);
+  box-shadow:0 20px 60px rgba(255,68,102,.15),inset 0 1px 0 rgba(255,68,102,.1);
+}
+.pain-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,68,102,.4),transparent);
+}
+.pain-n{font-size:2.5rem;font-weight:900;color:rgba(255,68,102,.2);line-height:1;margin-bottom:.75rem}
+.pain-card h4{font-size:1rem;font-weight:800;margin-bottom:.5rem}
+.pain-card p{font-size:.88rem;color:var(--ink2);line-height:1.65}
+
+.sol-divider{
+  display:flex;align-items:center;justify-content:center;gap:1.5rem;
+  margin:5rem 0 4rem;
+}
+.sol-line{flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(0,255,136,.3))}
+.sol-badge-big{
+  display:flex;align-items:center;gap:.8rem;
+  background:rgba(0,255,136,.06);border:1px solid rgba(0,255,136,.25);
+  border-radius:14px;padding:.9rem 2rem;
+  font-size:1.1rem;font-weight:800;color:var(--gr);
+  box-shadow:0 0 40px rgba(0,255,136,.15),inset 0 1px 0 rgba(0,255,136,.1);
+}
+.sol-badge-big .ic{font-size:1.5rem}
+
+/* ─── FLOW DEMO ─── */
+#flow{
+  background:var(--c1);padding:130px 0;
+  position:relative;overflow:hidden;
+}
+#flow::before{
+  content:'';position:absolute;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 0% 50%,rgba(99,102,241,.06),transparent),
+    radial-gradient(ellipse 60% 50% at 100% 50%,rgba(0,212,255,.06),transparent);
+}
+.flow-wrap{max-width:1260px;margin:0 auto;padding:0 5%;position:relative;z-index:1}
+.flow-hd{text-align:center;margin-bottom:5rem}
+.section-chip{
+  display:inline-flex;align-items:center;gap:.4rem;margin-bottom:1.2rem;
+  font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  padding:.32rem .9rem;border-radius:20px;
+  color:var(--cy);border:1px solid rgba(0,212,255,.28);background:rgba(0,212,255,.06);
+}
+.section-chip .pulse-dot{
+  width:5px;height:5px;border-radius:50%;background:var(--gr);
+  box-shadow:0 0 8px var(--gr);
+  animation:pulse 2s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.8)}}
+h2.mega{font-size:clamp(2.2rem,4.5vw,3.5rem);font-weight:900;line-height:1.15;margin-bottom:1rem}
+.g-text{
+  background:linear-gradient(135deg,#c7d2fe 10%,var(--vi2) 45%,var(--cy) 80%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.sub{font-size:1rem;color:var(--ink2);max-width:580px;line-height:1.75}
+
+/* Stage nav — glowing pills */
+.stage-nav{
+  display:flex;justify-content:center;gap:.5rem;
+  margin-bottom:4rem;flex-wrap:wrap;
+}
+.stab{
+  display:flex;align-items:center;gap:.55rem;
+  padding:.55rem 1.4rem;border-radius:50px;
+  background:transparent;border:1px solid var(--border);
+  color:var(--ink3);font-size:.82rem;font-weight:600;cursor:none;
+  transition:all .3s;white-space:nowrap;
+}
+.stab .sn{
+  width:24px;height:24px;border-radius:50%;
+  background:rgba(99,102,241,.1);font-size:.68rem;font-weight:800;
+  display:flex;align-items:center;justify-content:center;transition:all .3s;
+}
+.stab.on{
+  background:rgba(99,102,241,.1);border-color:var(--vi);color:var(--ink);
+  box-shadow:0 0 20px rgba(99,102,241,.25),inset 0 0 20px rgba(99,102,241,.05);
+}
+.stab.on .sn{background:var(--vi);color:#fff;box-shadow:0 0 10px rgba(99,102,241,.6)}
+
+/* Stage panels */
+.stage-panels{position:relative}
+.sp{display:none;grid-template-columns:1fr 1.4fr;gap:4rem;align-items:start}
+.sp.on{display:grid}
+@media(max-width:900px){.sp.on{grid-template-columns:1fr}}
+.sp-step{
+  display:inline-block;font-size:.65rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  padding:.3rem .8rem;border-radius:6px;margin-bottom:1.1rem;
+}
+.sp-info h3{font-size:1.8rem;font-weight:900;line-height:1.2;margin-bottom:.9rem}
+.sp-info p{color:var(--ink2);font-size:.95rem;line-height:1.7;margin-bottom:.75rem}
+.sp-bullets{list-style:none;margin-top:1.1rem}
+.sp-bullets li{
+  display:flex;align-items:flex-start;gap:.7rem;
+  padding:.5rem 0;font-size:.9rem;color:var(--ink2);
+  border-bottom:1px solid rgba(255,255,255,.03);
+}
+.sp-bullets li::before{content:'▸';color:var(--cy);flex-shrink:0;margin-top:.1rem;text-shadow:0 0 8px var(--cy)}
+
+/* App frame — 3D tilt effect */
+.app-frame{
+  background:#fff;border-radius:16px;
+  box-shadow:0 40px 100px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.06),0 0 60px rgba(99,102,241,.15);
+  overflow:hidden;
+  transform:perspective(1200px) rotateY(-4deg) rotateX(2deg);
+  transition:transform .4s cubic-bezier(.23,1,.32,1),box-shadow .4s;
+}
+.app-frame:hover{
+  transform:perspective(1200px) rotateY(0deg) rotateX(0deg);
+  box-shadow:0 48px 120px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.1),0 0 80px rgba(99,102,241,.25);
+}
+.app-chrome{
+  display:flex;align-items:center;gap:.4rem;padding:.6rem .9rem;
+  background:#f5f5f5;border-bottom:1px solid #e8e8e8;
+}
+.wdot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+.app-chrome-title{font-size:.72rem;color:#999;margin-left:.5rem;flex:1}
+.app-body{background:#fafafa;overflow:hidden}
+
+/* ─── FEATURES ─── */
+#features{background:var(--c0);overflow:hidden;position:relative}
+.feat-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:1.5rem;
+  margin-top:4rem;
+}
+@media(max-width:680px){.feat-grid{grid-template-columns:1fr}}
+.feat-card{
+  position:relative;overflow:hidden;
+  border-radius:20px;padding:2.2rem;
+  background:var(--c2);
+  border:1px solid transparent;
+  transition:transform .3s,box-shadow .3s;
+}
+.feat-card::before{
+  content:'';position:absolute;inset:0;border-radius:20px;padding:1px;
+  background:linear-gradient(135deg,rgba(99,102,241,.3),rgba(0,212,255,.1),rgba(99,102,241,.05));
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.feat-card:hover{transform:translateY(-6px) scale(1.01);box-shadow:0 30px 70px rgba(0,0,0,.5)}
+.feat-card:hover::before{
+  background:linear-gradient(135deg,rgba(99,102,241,.6),rgba(0,212,255,.3),rgba(0,255,136,.15));
+}
+.feat-num{
+  font-size:4rem;font-weight:900;line-height:1;
+  color:rgba(255,255,255,.04);position:absolute;top:1.5rem;right:1.5rem;
+}
+.feat-ic{
+  width:56px;height:56px;border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.65rem;margin-bottom:1.4rem;
+}
+.feat-card h3{font-size:1.15rem;font-weight:800;margin-bottom:.6rem}
+.feat-card p{font-size:.88rem;color:var(--ink2);line-height:1.7}
+
+/* ─── COMPARE ─── */
+#compare{
+  background:linear-gradient(180deg,var(--c1) 0%,var(--c0) 100%);
+}
+.ctable{
+  border-radius:20px;overflow:hidden;margin-top:3.5rem;
+  border:1px solid rgba(99,102,241,.15);
+}
+.crow{display:grid;grid-template-columns:2.2fr 1fr 1fr;border-bottom:1px solid rgba(255,255,255,.04)}
+.crow:last-child{border-bottom:none}
+.cc{padding:1.1rem 1.5rem;font-size:.88rem;display:flex;align-items:center}
+.crow.head .cc{
+  font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em;
+  color:var(--ink3);background:rgba(255,255,255,.02);padding:.9rem 1.5rem;
+}
+.crow.ours{background:rgba(99,102,241,.05)}
+.crow.ours:hover{background:rgba(99,102,241,.08)}
+.cc.ok{color:var(--gr);text-shadow:0 0 12px rgba(0,255,136,.4)}
+.cc.no{color:var(--ink3)}
+.cc.partial{color:var(--em)}
+.cc.strong{color:var(--ink);font-weight:700}
+
+/* ─── BARRIER / DTDN ─── */
+#barrier{
+  background:var(--c0);
+  position:relative;overflow:hidden;
+}
+.barrier-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:5rem;align-items:center}
+@media(max-width:900px){.barrier-grid{grid-template-columns:1fr}}
+.bpts{margin-top:2rem;display:flex;flex-direction:column;gap:0}
+.bpt{
+  display:flex;gap:1.1rem;align-items:flex-start;
+  padding:1.3rem 0;border-bottom:1px solid rgba(255,255,255,.04);
+}
+.bpt:last-child{border-bottom:none}
+.bpt-ic{
+  width:42px;height:42px;border-radius:12px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;
+}
+.bpt-ttl{font-size:1rem;font-weight:800;margin-bottom:.3rem}
+.bpt-txt{font-size:.85rem;color:var(--ink2);line-height:1.65}
+
+/* DTDN animated node graph */
+.dtdn-wrap{
+  position:relative;background:var(--c2);border:1px solid rgba(99,102,241,.2);
+  border-radius:20px;padding:2rem;
+  box-shadow:0 0 60px rgba(99,102,241,.1),inset 0 1px 0 rgba(99,102,241,.1);
+}
+#dtdn-canvas{display:block;width:100%;height:260px}
+.dtdn-legend{
+  display:flex;flex-wrap:wrap;gap:.5rem .8rem;margin-top:1.2rem;justify-content:center;
+}
+.dtdn-tag{
+  display:inline-flex;align-items:center;gap:.4rem;
+  font-size:.68rem;font-weight:700;color:var(--ink2);
+  background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.15);
+  padding:.3rem .7rem;border-radius:8px;
+}
+.dtdn-dot{width:6px;height:6px;border-radius:50%}
+.rl-strip{
+  margin-top:1.2rem;
+  background:linear-gradient(135deg,rgba(245,158,11,.07),rgba(239,68,68,.05));
+  border:1px solid rgba(245,158,11,.22);border-radius:12px;
+  padding:.85rem 1rem;text-align:center;
+}
+.rl-lbl{font-size:.65rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--em);margin-bottom:.3rem;text-shadow:0 0 12px rgba(245,158,11,.4)}
+.rl-txt{font-size:.78rem;color:var(--ink2);line-height:1.6}
+
+/* ─── VALUES ─── */
+#values{
+  background:var(--c1);text-align:center;
+  position:relative;overflow:hidden;
+}
+#values::before{
+  content:'';position:absolute;top:-200px;left:50%;transform:translateX(-50%);
+  width:1000px;height:600px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(99,102,241,.06),transparent 65%);
+  pointer-events:none;
+}
+.vcards{display:grid;grid-template-columns:repeat(3,1fr);gap:1.75rem;margin-top:4rem}
+@media(max-width:720px){.vcards{grid-template-columns:1fr}}
+.vcard{
+  background:rgba(255,255,255,.02);
+  border-radius:20px;padding:2.5rem 2rem;text-align:left;
+  position:relative;overflow:hidden;
+  transition:transform .35s,box-shadow .35s;
+}
+.vcard::before{
+  content:'';position:absolute;inset:0;border-radius:20px;padding:1px;
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  transition:opacity .35s;opacity:.5;
+}
+.vcard:nth-child(1)::before{background:linear-gradient(135deg,rgba(99,102,241,.5),rgba(168,85,247,.3))}
+.vcard:nth-child(2)::before{background:linear-gradient(135deg,rgba(0,212,255,.5),rgba(0,255,136,.3))}
+.vcard:nth-child(3)::before{background:linear-gradient(135deg,rgba(245,158,11,.5),rgba(239,68,68,.3))}
+.vcard:hover{transform:translateY(-8px);box-shadow:0 32px 80px rgba(0,0,0,.4)}
+.vcard:hover::before{opacity:1}
+.vcard-num{
+  position:absolute;bottom:-1.5rem;right:-0.5rem;
+  font-size:7rem;font-weight:900;opacity:.03;line-height:1;pointer-events:none;
+}
+.vic{font-size:2.2rem;margin-bottom:1.3rem}
+.vcard h3{font-size:1.2rem;font-weight:800;margin-bottom:.6rem}
+.vcard p{font-size:.9rem;color:var(--ink2);line-height:1.72}
+
+/* Quote */
+.qstrip{
+  position:relative;overflow:hidden;
+  margin-top:5rem;padding:5rem 6%;
+  border-top:1px solid rgba(99,102,241,.1);
+}
+.qstrip::before{
+  content:'❝';position:absolute;top:2rem;left:6%;
+  font-size:8rem;color:rgba(99,102,241,.07);line-height:1;
+}
+.qtext{
+  font-size:clamp(1.2rem,3vw,1.8rem);font-weight:700;
+  line-height:1.6;max-width:820px;margin:0 auto;
+}
+.qtext em{
+  font-style:normal;
+  background:linear-gradient(120deg,var(--vi2),var(--cy));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 20px rgba(0,212,255,.3));
+}
+
+/* ─── CTA ─── */
+#cta{background:var(--c0);text-align:center;position:relative;overflow:hidden}
+#cta::before{
+  content:'';position:absolute;
+  top:-200px;left:50%;transform:translateX(-50%);
+  width:1000px;height:600px;
+  background:radial-gradient(ellipse,rgba(99,102,241,.12),transparent 65%);
+  pointer-events:none;
+}
+.cta-inner{
+  position:relative;z-index:1;
+  max-width:720px;margin:0 auto;
+  background:linear-gradient(145deg,rgba(99,102,241,.08),rgba(0,212,255,.05));
+  border-radius:28px;padding:5rem 3.5rem;
+  overflow:hidden;
+}
+.cta-inner::before{
+  content:'';position:absolute;inset:0;border-radius:28px;padding:1px;
+  background:linear-gradient(135deg,rgba(99,102,241,.5),rgba(0,212,255,.3),rgba(0,255,136,.2));
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.cta-inner h2{font-size:clamp(1.9rem,4vw,2.9rem);font-weight:900;line-height:1.2;margin-bottom:1rem}
+.cta-inner p{color:var(--ink2);font-size:1.05rem;margin-bottom:3rem;line-height:1.7}
+.cta-btns{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+
+footer{
+  text-align:center;padding:2.5rem 5%;
+  border-top:1px solid rgba(99,102,241,.1);
+  color:var(--ink3);font-size:.78rem;
+}
+
+/* ─── REVEAL ─── */
+.reveal{opacity:0;transform:translateY(40px);transition:opacity .8s ease,transform .8s cubic-bezier(.16,1,.3,1)}
+.reveal.in{opacity:1;transform:translateY(0)}
+.reveal-d1{transition-delay:.12s}.reveal-d2{transition-delay:.24s}
+.reveal-d3{transition-delay:.36s}.reveal-d4{transition-delay:.48s}
+.reveal-scale{opacity:0;transform:scale(.92);transition:opacity .8s,transform .8s cubic-bezier(.16,1,.3,1)}
+.reveal-scale.in{opacity:1;transform:scale(1)}
+
+/* ─── APP MOCK STYLES ─── */
+.am-lbl{font-size:.6rem;font-weight:700;color:#999;letter-spacing:.06em;text-transform:uppercase;margin-bottom:.35rem}
+.am-div{height:1px;background:#f0f0f0;margin:.6rem 0}
+
+/* Stage 1 */
+.am1{padding:.85rem 1rem;display:flex;flex-direction:column;gap:.65rem}
+.am1-hd{display:flex;align-items:center;gap:.4rem;margin-bottom:.35rem}
+.am1-hd span{font-size:.75rem;font-weight:700;color:#1e293b}
+.am1-req{font-size:.6rem;color:#ef4444;font-weight:700}
+.am1-hint{font-size:.6rem;color:#94a3b8}
+.cascade-btn{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.5rem .7rem;border:1.5px solid rgba(99,102,241,.4);border-radius:8px;
+  background:#fff;
+}
+.cascade-val{font-size:.78rem;color:#1e293b}
+.cascade-arr{font-size:.6rem;color:#94a3b8}
+.pchips{display:flex;flex-wrap:wrap;gap:.35rem}
+.pc{display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .7rem;border-radius:7px;font-size:.72rem}
+.cg{display:flex;flex-direction:column;gap:.45rem}
+.cg-lbl{font-size:.7rem;font-weight:600;color:#475569;margin-bottom:.25rem}
+.cg-opts{display:flex;flex-wrap:wrap;gap:.3rem}
+.co{padding:.28rem .65rem;border-radius:20px;font-size:.7rem;color:#475569;background:rgba(148,163,184,.06);border:1.5px solid rgba(148,163,184,.18)}
+.co.s{color:#6366f1;background:rgba(99,102,241,.09);border-color:rgba(99,102,241,.4);font-weight:600}
+.am1-cta{
+  margin:.3rem 0 .85rem;padding:.6rem;text-align:center;font-size:.82rem;font-weight:800;color:#fff;
+  background:linear-gradient(135deg,#6366f1,#4f46e5);border-radius:9px;
+  box-shadow:0 3px 14px rgba(99,102,241,.3);letter-spacing:.01em;
+}
+
+/* Stage 2 */
+.am2{padding:.7rem}
+.oc{background:#fff;border:1px solid #e8e8e8;border-radius:12px;overflow:hidden;margin-bottom:.55rem}
+.oc-hd{padding:.8rem .9rem .65rem;border-bottom:1px solid #f0f0f0}
+.oc-badge{display:inline-block;font-size:.6rem;font-weight:600;color:#555;padding:.12rem .45rem;border-radius:4px;border:1px solid #ddd;background:#fafafa;margin-bottom:.35rem}
+.oc-name{font-size:.92rem;font-weight:800;color:#111;line-height:1.25;margin-bottom:.3rem}
+.oc-tens{font-size:.7rem;color:#555;line-height:1.6;margin-bottom:.5rem}
+.sb-wrap{display:flex;align-items:center;gap:.45rem}
+.sb{flex:1;height:3px;background:#f0f0f0;border-radius:2px;overflow:hidden}
+.sb-fill{height:100%;background:#111;border-radius:2px}
+.sb-val{font-size:.6rem;color:#999;flex-shrink:0}
+.oc-body{padding:.6rem .9rem}
+.sig-r{display:flex;gap:.45rem;align-items:flex-start;margin-bottom:.28rem}
+.sig-ic{font-size:.8rem;flex-shrink:0;margin-top:.05rem}
+.sig-lbl{font-size:.58rem;font-weight:700;color:#aaa;letter-spacing:.05em;text-transform:uppercase;margin-right:.3rem}
+.sig-val{font-size:.7rem;font-weight:700;color:#111}
+.oc-match-lbl{font-size:.58rem;font-weight:700;color:#999;letter-spacing:.06em;text-transform:uppercase;margin:.4rem 0 .28rem}
+.oc-match-pt{display:flex;gap:.3rem;align-items:flex-start;margin-bottom:.18rem}
+.match-ar{font-size:.6rem;font-weight:700;color:#6366f1;margin-top:.1rem;flex-shrink:0}
+.match-tx{font-size:.7rem;color:#333;line-height:1.5}
+.oc-cta{margin:.1rem .9rem .75rem;padding:.5rem;text-align:center;font-size:.73rem;font-weight:700;color:#fff;background:#111;border-radius:7px}
+
+/* Stage 3 ThinkingBox */
+.am3{padding:.75rem;background:#fafafa}
+.sel-recap{background:#fff;border:1px solid rgba(99,102,241,.25);border-radius:10px;padding:.55rem .8rem;margin-bottom:.55rem}
+.sr-lbl{font-size:.6rem;font-weight:700;color:#6366f1;margin-bottom:.12rem}
+.sr-name{font-size:.82rem;font-weight:800;color:#111}
+.think-box{background:#fff;border:1px solid #e0e0e0;border-radius:10px;overflow:hidden}
+.think-hd{padding:.5rem .8rem;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:.45rem}
+.think-ttl{font-size:.76rem;font-weight:700;color:#111}
+.tdots{display:inline-flex;gap:3px;align-items:center}
+.tdot{width:4px;height:4px;border-radius:50%;background:#999;display:inline-block}
+.tdot:nth-child(1){animation:tdot 1.2s 0s ease-in-out infinite}
+.tdot:nth-child(2){animation:tdot 1.2s .2s ease-in-out infinite}
+.tdot:nth-child(3){animation:tdot 1.2s .4s ease-in-out infinite}
+@keyframes tdot{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+.think-body{padding:.8rem .9rem;background:#fafafa}
+.think-body pre{margin:0;font-family:inherit;font-size:.7rem;color:#444;line-height:1.85;white-space:pre-wrap}
+.cbl{animation:cbl 1s step-end infinite;opacity:.5}
+@keyframes cbl{0%,100%{opacity:.5}50%{opacity:0}}
+
+/* Stage 4 */
+.am4{padding:.8rem .9rem;display:flex;flex-direction:column;gap:0;background:#fafafa}
+.am4-row{margin-bottom:.65rem}
+.am4-p{margin:0;font-size:.73rem;color:#333;line-height:1.65}
+.emo-box{
+  padding:.5rem .7rem;
+  background:linear-gradient(135deg,rgba(99,102,241,.06),rgba(139,92,246,.06));
+  border:1px solid rgba(99,102,241,.15);border-radius:8px;
+  font-size:.72rem;color:#4f46e5;line-height:1.65;font-weight:500;
+}
+.ai-item{
+  display:flex;gap:.45rem;align-items:flex-start;
+  padding:.45rem .6rem;background:#fff;border:1px solid #e8e8e8;
+  border-radius:7px;margin-bottom:.35rem;
+}
+.ai-n{
+  flex-shrink:0;width:18px;height:18px;border-radius:50%;
+  background:#f0f0f0;color:#666;font-size:.58rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;margin-top:.05rem;
+}
+.ai-t{font-size:.7rem;color:#333;line-height:1.55;flex:1}
+.ai-b{flex-shrink:0;padding:.1rem .42rem;font-size:.57rem;color:#888;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:4px}
+.mets{display:grid;grid-template-columns:1fr 1fr;gap:.38rem;margin-top:.3rem}
+.met{padding:.48rem .65rem;border-radius:8px;background:#fff;border:1px solid #e8e8e8}
+.met-l{font-size:.57rem;color:#aaa;margin-bottom:.18rem}
+.met-v{font-size:1rem;font-weight:700;color:#111}
+.met-u{font-size:.58rem;font-weight:400;color:#bbb;margin-left:2px}
+.am4-cta{margin:.4rem 0 0;padding:.58rem;text-align:center;font-size:.76rem;font-weight:700;color:#fff;background:#111;border-radius:8px}
+
+/* Stage 5 */
+.am5{background:#fff}
+.am5-hd{padding:.58rem .85rem .48rem;border-bottom:1px solid #f0f0f0}
+.am5-hd-r{display:flex;align-items:center;justify-content:space-between;margin-bottom:.38rem}
+.am5-ttl{font-size:.76rem;font-weight:700;color:#111}
+.am5-pct{font-size:.63rem;color:#10b981}
+.pb-wrap{height:2px;background:#f0f0f0;border-radius:1px;overflow:hidden}
+.pb-fill{height:100%;background:#10b981;border-radius:1px}
+.tl{padding:.65rem .85rem .28rem}
+.tl-item{border-left:2px solid var(--tl-c,#e8e8e8);margin-left:9px;padding-left:12px;padding-bottom:10px;position:relative}
+.tl-dot{position:absolute;left:-7px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--tl-c,#e8e8e8);display:flex;align-items:center;justify-content:center}
+.tl-ck{font-size:6px;color:#fff;font-weight:700}
+.tl-t{font-size:.68rem;color:#aaa;text-decoration:line-through;line-height:1.4}
+.xhs{margin:.18rem .65rem .45rem;border:1px solid #e8e8e8;border-radius:9px;overflow:hidden}
+.xhs-hd{padding:.42rem .7rem;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:.38rem;justify-content:space-between}
+.xhs-st{display:flex;align-items:center;gap:.32rem}
+.xhs-g{width:6px;height:6px;border-radius:50%;background:#10b981}
+.xhs-ttl{font-size:.68rem;font-weight:700;color:#111}
+.xhs-re{padding:.14rem .48rem;font-size:.58rem;color:#6366f1;background:rgba(99,102,241,.07);border:1px solid rgba(99,102,241,.2);border-radius:4px;font-weight:600}
+.xhs-body{padding:.55rem .7rem;display:flex;flex-direction:column;gap:.38rem}
+.xhs-fl{font-size:.56rem;font-weight:700;color:#999;letter-spacing:.05em;text-transform:uppercase;margin-bottom:.18rem}
+.xhs-fv{padding:.35rem .5rem;font-size:.68rem;color:#333;background:#fafafa;border-radius:5px;border:1px solid #f0f0f0;line-height:1.5}
+.rv{margin:.22rem .65rem .65rem;padding:.7rem .8rem;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px}
+.rv-top{display:flex;align-items:center;gap:.5rem;margin-bottom:.45rem}
+.rv-v{font-size:.8rem;font-weight:700;color:#059669}
+.rv-acts{display:flex;flex-direction:column;gap:.2rem}
+.rv-act{display:flex;gap:.3rem}
+.rv-n{font-size:.6rem;font-weight:700;color:#059669}
+.rv-t{font-size:.68rem;color:#333;line-height:1.5}
+</style>
+</head>
+<body>
+
+<div id="prog"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">先机参谋</div>
+  <div class="nav-links">
+    <a href="#flow">产品演示</a>
+    <a href="#features">核心功能</a>
+    <a href="#barrier">技术壁垒</a>
+    <a href="#values">产品理念</a>
+  </div>
+  <a href="#cta" class="nav-btn">立即体验</a>
+</nav>
+
+
+<!-- ══════ HERO ══════ -->
+<section id="hero">
+  <canvas id="hero-canvas"></canvas>
+
+  <div class="hero-inner">
+    <div class="hero-badge">
+      <span class="hero-badge-bg"></span>
+      <span style="position:relative">✦ 增长决策 Agent &nbsp;·&nbsp; 数智电商赛道 &nbsp;·&nbsp; 2026</span>
+    </div>
+
+    <h1 class="hero-h">
+      <span class="h-line1">不是写什么</span>
+      <span class="h-line2">
+        而是先<span class="word-glow">做</span>什么
+      </span>
+    </h1>
+
+    <p class="hero-desc">
+      先机参谋是面向小经营者的增长决策 Agent。<br>
+      它把市场信号、用户情绪和经营约束，收敛成<strong>最值得先验证的潜在爆款方向</strong>——再直接带你完成第一轮实验。
+    </p>
+
+    <div class="hero-ctas">
+      <a href="#flow" class="btn-p">查看 5 阶段演示</a>
+      <a href="#barrier" class="btn-s">了解核心壁垒 →</a>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hstat">
+        <div class="hstat-n" id="cnt-1">5</div>
+        <div class="hstat-l">阶段全流程闭环</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-n" id="cnt-2">8</div>
+        <div class="hstat-l">要素验证任务包</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-n">DTDN</div>
+        <div class="hstat-l">多专家协同预测网络</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-n">3×</div>
+        <div class="hstat-l">决策速度提升</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scroll-ind">
+    <div class="mouse"><div class="wheel"></div></div>
+    <span>向下探索</span>
+  </div>
+</section>
+
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker">
+    <span class="ti">增长决策 Agent<span class="sep">✦</span></span>
+    <span class="ti">约束感知机会地图<span class="sep">✦</span></span>
+    <span class="ti">8 要素验证任务包<span class="sep">✦</span></span>
+    <span class="ti">DTDN 专家协同网络<span class="sep">✦</span></span>
+    <span class="ti">强化学习式路径优化<span class="sep">✦</span></span>
+    <span class="ti">判断 → 执行 全链打通<span class="sep">✦</span></span>
+    <span class="ti">AI 自动复盘分析<span class="sep">✦</span></span>
+    <span class="ti">小红书内容生成<span class="sep">✦</span></span>
+    <span class="ti">增长决策 Agent<span class="sep">✦</span></span>
+    <span class="ti">约束感知机会地图<span class="sep">✦</span></span>
+    <span class="ti">8 要素验证任务包<span class="sep">✦</span></span>
+    <span class="ti">DTDN 专家协同网络<span class="sep">✦</span></span>
+    <span class="ti">强化学习式路径优化<span class="sep">✦</span></span>
+    <span class="ti">判断 → 执行 全链打通<span class="sep">✦</span></span>
+    <span class="ti">AI 自动复盘分析<span class="sep">✦</span></span>
+    <span class="ti">小红书内容生成<span class="sep">✦</span></span>
+  </div>
+</div>
+
+
+<!-- ══════ PROBLEM ══════ -->
+<section id="problem" class="sec">
+  <div class="wrap">
+    <div class="reveal" style="max-width:800px;margin:0 auto 3.5rem;text-align:center">
+      <div class="section-chip"><span class="pulse-dot"></span>真正的问题</div>
+      <h2 class="prob-headline">
+        小商家不缺<br>会写文案的<span class="prob-red"> AI</span>
+      </h2>
+      <p style="font-size:1.05rem;color:var(--ink2);line-height:1.75;max-width:580px;margin:0 auto">
+        真正稀缺的是，在预算有限、供给有限、履约有限的情况下，<strong style="color:var(--ink)">下一步到底先做什么</strong>。
+      </p>
+    </div>
+    <div class="pain-visual reveal">
+      <div class="prow">
+        <div class="prow-ic">📊</div>
+        <div><div class="prow-ttl">方向选不准</div><div class="prow-sub">热点满天飞，不知道哪个适合自己的类目</div></div>
+      </div>
+      <div class="prow">
+        <div class="prow-ic">📋</div>
+        <div><div class="prow-ttl">报告没有用</div><div class="prow-sub">AI 给了分析，但下一步动作仍然模糊</div></div>
+      </div>
+      <div class="prow">
+        <div class="prow-ic">💸</div>
+        <div><div class="prow-ttl">试错成本高</div><div class="prow-sub">忽视供给与预算约束，钱花在了错误赛道</div></div>
+      </div>
+      <div class="prow">
+        <div class="prow-ic">🧠</div>
+        <div><div class="prow-ttl">缺专业判断力</div><div class="prow-sub">没有策略团队，只能靠直觉做决策</div></div>
+      </div>
+    </div>
+    <div class="sol-divider reveal">
+      <div class="sol-line"></div>
+      <div class="sol-badge-big">
+        <span class="ic">✦</span>
+        先机参谋：从判断到执行，全程闭环
+      </div>
+      <div class="sol-line"></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════ FLOW DEMO ══════ -->
+<section id="flow">
+  <div class="flow-wrap">
+    <div class="flow-hd reveal">
+      <div class="section-chip"><span class="pulse-dot"></span>5 阶段工作流</div>
+      <h2 class="mega">从经营画像到 AI 复盘<br><span class="g-text">每一步都有 Agent 陪你走</span></h2>
+    </div>
+
+    <div class="stage-nav">
+      <button class="stab on" onclick="sw(0)"><span class="sn">1</span>经营画像</button>
+      <button class="stab" onclick="sw(1)"><span class="sn">2</span>机会地图</button>
+      <button class="stab" onclick="sw(2)"><span class="sn">3</span>AI 生成分析</button>
+      <button class="stab" onclick="sw(3)"><span class="sn">4</span>验证任务包</button>
+      <button class="stab" onclick="sw(4)"><span class="sn">5</span>执行与复盘</button>
+    </div>
+
+    <div class="stage-panels">
+
+      <!-- S1 -->
+      <div class="sp on">
+        <div class="sp-info">
+          <span class="sp-step" style="background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.3);color:#a5b4fc;">第一步</span>
+          <h3>先理解你的真实边界</h3>
+          <p style="color:var(--ink2);font-size:.95rem;line-height:1.65">约束决定方向。系统先摸清你的类目、平台、预算和供给上限，再生成专属机会。</p>
+          <div class="stags">
+            <span class="stag"><span class="si">🗂️</span>级联类目三级</span>
+            <span class="stag"><span class="si">📱</span>平台多选</span>
+            <span class="stag"><span class="si">💰</span>月预算区间</span>
+            <span class="stag"><span class="si">🚚</span>发货时效</span>
+            <span class="stag"><span class="si">🎥</span>内容能力评估</span>
+          </div>
+        </div>
+        <div class="app-frame reveal-scale reveal-d2">
+          <div class="app-chrome">
+            <div class="wdot" style="background:#ef4444"></div>
+            <div class="wdot" style="background:#f59e0b"></div>
+            <div class="wdot" style="background:#10b981"></div>
+            <span class="app-chrome-title">先机参谋 · 经营画像</span>
+          </div>
+          <div class="app-body">
+            <div class="am1">
+              <div>
+                <div class="am1-hd"><span>商品类目</span><span class="am1-req">必填</span></div>
+                <div class="cascade-btn"><span class="cascade-val">家居生活 / 收纳整理</span><span class="cascade-arr">▼</span></div>
+              </div>
+              <div>
+                <div class="am1-hd"><span>运营平台</span><span class="am1-req">必填</span><span class="am1-hint">可多选</span></div>
+                <div class="pchips">
+                  <span class="pc" style="color:#FF2442;background:rgba(255,36,66,.07);border:1.5px solid rgba(255,36,66,.4);font-weight:700;">📕 小红书 ✓</span>
+                  <span class="pc" style="color:#475569;background:rgba(148,163,184,.06);border:1.5px solid rgba(148,163,184,.18);">🎵 抖音</span>
+                  <span class="pc" style="color:#FF5000;background:rgba(255,80,0,.07);border:1.5px solid rgba(255,80,0,.4);font-weight:700;">🛒 淘宝/天猫 ✓</span>
+                  <span class="pc" style="color:#475569;background:rgba(148,163,184,.06);border:1.5px solid rgba(148,163,184,.18);">🛍️ 拼多多</span>
+                </div>
+              </div>
+              <div>
+                <div class="am1-hd"><span>产品与供给能力</span><span class="am1-req">必填</span></div>
+                <div class="cg">
+                  <div>
+                    <div class="cg-lbl">产品价格区间</div>
+                    <div class="cg-opts">
+                      <span class="co">超低价 &lt;30元</span>
+                      <span class="co s">亲民价 30-100元</span>
+                      <span class="co">中高价 100-300元</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="cg-lbl">内容产出能力</div>
+                    <div class="cg-opts">
+                      <span class="co s">手机图文</span>
+                      <span class="co">短视频剪辑</span>
+                      <span class="co">暂无内容能力</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div class="am1-hd"><span>运营资源约束</span><span class="am1-req">必填</span></div>
+                <div class="cg">
+                  <div>
+                    <div class="cg-lbl">月推广预算</div>
+                    <div class="cg-opts">
+                      <span class="co">500元以内/月</span>
+                      <span class="co s">500-2000元/月</span>
+                      <span class="co">2000元+/月</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="cg-lbl">当前团队规模</div>
+                    <div class="cg-opts">
+                      <span class="co s">仅我一人</span>
+                      <span class="co">2-3人小团队</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="am1-cta">✦ 生成营销机会地图</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- S2 -->
+      <div class="sp">
+        <div class="sp-info">
+          <span class="sp-step" style="background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.3);color:var(--cy);">第二步</span>
+          <h3>约束感知的机会地图</h3>
+          <p style="color:var(--ink2);font-size:.95rem;line-height:1.65">不是泛化热点榜，而是基于你的约束生成的个性化机会评估，并明确标注哪些方向<strong style="color:var(--re)">不该碰</strong>。</p>
+          <div class="stags">
+            <span class="stag"><span class="si">🔢</span>信号强度评分</span>
+            <span class="stag"><span class="si">😤</span>情绪张力</span>
+            <span class="stag"><span class="si">🔥</span>搜索热度趋势</span>
+            <span class="stag"><span class="si">✅</span>为什么适合你</span>
+            <span class="stag"><span class="si">⚠️</span>风险提醒</span>
+          </div>
+        </div>
+        <div class="app-frame reveal-scale reveal-d2">
+          <div class="app-chrome">
+            <div class="wdot" style="background:#ef4444"></div>
+            <div class="wdot" style="background:#f59e0b"></div>
+            <div class="wdot" style="background:#10b981"></div>
+            <span class="app-chrome-title">先机参谋 · 营销机会地图</span>
+          </div>
+          <div class="app-body">
+            <div class="am2">
+              <div class="oc">
+                <div class="oc-hd">
+                  <span class="oc-badge">场景营销</span>
+                  <div class="oc-name">暑期租房收纳解决方案</div>
+                  <div class="oc-tens">「搬家太难了，收纳箱一个都不够用」——情绪张力高，场景共鸣强</div>
+                  <div class="sb-wrap">
+                    <div class="sb"><div class="sb-fill" style="width:88%"></div></div>
+                    <span class="sb-val">信号 88</span>
+                  </div>
+                </div>
+                <div class="oc-body">
+                  <div class="sig-r">
+                    <span class="sig-ic">🔥</span>
+                    <div><span class="sig-lbl">搜索热度</span><span class="sig-val">周环比 +34%</span></div>
+                  </div>
+                  <div class="sig-r">
+                    <span class="sig-ic">💬</span>
+                    <div><span class="sig-lbl">互动情感</span><span class="sig-val">强烈正向 · 焦虑转购买</span></div>
+                  </div>
+                  <div class="oc-match-lbl">为什么适合你</div>
+                  <div class="oc-match-pt"><span class="match-ar">→</span><span class="match-tx">亲民价收纳品高度契合租房用户，客单价敏感度低</span></div>
+                  <div class="oc-match-pt"><span class="match-ar">→</span><span class="match-tx">手机图文即可复现场景，无需高成本拍摄</span></div>
+                  <div class="oc-cta">思考首轮验证方案 →</div>
+                </div>
+              </div>
+              <div class="oc" style="opacity:.65">
+                <div class="oc-hd">
+                  <span class="oc-badge">生活方式</span>
+                  <div class="oc-name">极简主义断舍离收纳法</div>
+                  <div class="oc-tens">「想扔掉一切重新开始」——长期情绪需求持续</div>
+                  <div class="sb-wrap">
+                    <div class="sb"><div class="sb-fill" style="width:75%"></div></div>
+                    <span class="sb-val">信号 75</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- S3 -->
+      <div class="sp">
+        <div class="sp-info">
+          <span class="sp-step" style="background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);color:var(--pu);">第三步</span>
+          <h3>AI 深度生成分析</h3>
+          <p style="color:var(--ink2);font-size:.95rem;line-height:1.65">DTDN 多专家网络实时流式推演，AI 推理过程完全可视化，逐步收敛出验证方案。</p>
+          <div class="stags">
+            <span class="stag"><span class="si">🌊</span>流式实时输出</span>
+            <span class="stag"><span class="si">📡</span>市场信号评估</span>
+            <span class="stag"><span class="si">🎭</span>情绪张力分析</span>
+            <span class="stag"><span class="si">🎯</span>约束适配度</span>
+          </div>
+        </div>
+        <div class="app-frame reveal-scale reveal-d2">
+          <div class="app-chrome">
+            <div class="wdot" style="background:#ef4444"></div>
+            <div class="wdot" style="background:#f59e0b"></div>
+            <div class="wdot" style="background:#10b981"></div>
+            <span class="app-chrome-title">先机参谋 · AI 分析中</span>
+          </div>
+          <div class="app-body">
+            <div class="am3">
+              <div class="sel-recap">
+                <div class="sr-lbl">已选择方向</div>
+                <div class="sr-name">暑期租房收纳解决方案</div>
+              </div>
+              <div class="think-box">
+                <div class="think-hd">
+                  <span class="think-ttl">AI 正在分析</span>
+                  <span class="tdots">
+                    <span class="tdot"></span>
+                    <span class="tdot"></span>
+                    <span class="tdot"></span>
+                  </span>
+                </div>
+                <div class="think-body">
+                  <pre>✦ 市场信号评估
+→ 暑期 6-8 月为租房旺季，搜索热度
+  峰值预计出现在 6 月下旬。
+
+✦ 情绪张力分析
+→ 「搬家焦虑 → 收纳需求 → 购买决策」
+  链路清晰，转化意图强烈。
+
+✦ 约束适配性
+→ 手机图文 + 亲民价格带 = 高匹配度
+→ 建议优先测试小红书场景图文。
+
+正在生成首轮验证方案<span class="cbl">▌</span></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- S4 -->
+      <div class="sp">
+        <div class="sp-info">
+          <span class="sp-step" style="background:rgba(0,255,136,.07);border:1px solid rgba(0,255,136,.25);color:var(--gr);">第四步</span>
+          <h3>8 要素验证任务包</h3>
+          <p style="color:var(--ink2);font-size:.95rem;line-height:1.65">输出不是报告，是今天就能开始的可执行任务包。</p>
+          <div class="stags">
+            <span class="stag"><span class="si">🎯</span>验证目标</span>
+            <span class="stag"><span class="si">💡</span>核心假设</span>
+            <span class="stag"><span class="si">✅</span>今日行动清单</span>
+            <span class="stag"><span class="si">📐</span>观测指标</span>
+            <span class="stag"><span class="si">🛑</span>止损边界</span>
+          </div>
+        </div>
+        <div class="app-frame reveal-scale reveal-d2">
+          <div class="app-chrome">
+            <div class="wdot" style="background:#ef4444"></div>
+            <div class="wdot" style="background:#f59e0b"></div>
+            <div class="wdot" style="background:#10b981"></div>
+            <span class="app-chrome-title">先机参谋 · 首轮验证方案</span>
+          </div>
+          <div class="app-body">
+            <div class="am4">
+              <div class="am4-row">
+                <div class="am-lbl">验证目标</div>
+                <p class="am4-p">验证「租房场景收纳图文」在小红书能否获得 500+ 互动，并带来 10 单以上转化。</p>
+              </div>
+              <div class="am-div"></div>
+              <div class="am4-row">
+                <div class="am-lbl">情绪张力</div>
+                <div class="emo-box">「搬家太难了，东西放哪里都不对」→ 暑期租房焦虑情绪驱动购买决策</div>
+              </div>
+              <div class="am-div"></div>
+              <div class="am4-row">
+                <div class="am-lbl">行动清单</div>
+                <div class="ai-item"><span class="ai-n">1</span><span class="ai-t">拍摄 3 张租房实景 + 收纳前后对比图</span><span class="ai-b">详情</span></div>
+                <div class="ai-item"><span class="ai-n">2</span><span class="ai-t">用 AI 生成小红书图文，加入「暑期租房」「搬家收纳」话题标签</span><span class="ai-b">详情</span></div>
+                <div class="ai-item"><span class="ai-n">3</span><span class="ai-t">发布后 48 小时观测互动数据，记录评论关键词</span><span class="ai-b">详情</span></div>
+              </div>
+              <div class="am-div"></div>
+              <div class="am4-row">
+                <div class="am-lbl">观测指标</div>
+                <div class="mets">
+                  <div class="met"><div class="met-l">互动目标</div><div class="met-v">500<span class="met-u">次</span></div></div>
+                  <div class="met"><div class="met-l">转化目标</div><div class="met-v">10<span class="met-u">单</span></div></div>
+                  <div class="met"><div class="met-l">发布数量</div><div class="met-v">3<span class="met-u">篇</span></div></div>
+                  <div class="met"><div class="met-l">观测周期</div><div class="met-v">7<span class="met-u">天</span></div></div>
+                </div>
+              </div>
+              <div class="am4-cta">开始执行 →</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- S5 -->
+      <div class="sp">
+        <div class="sp-info">
+          <span class="sp-step" style="background:rgba(245,158,11,.09);border:1px solid rgba(245,158,11,.3);color:var(--em);">第五步</span>
+          <h3>执行工作台 → AI 复盘</h3>
+          <p style="color:var(--ink2);font-size:.95rem;line-height:1.65">从"知道方向"到"发出第一轮实验"，AI 全程承接，复盘后给出下一轮决策。</p>
+          <div class="stags">
+            <span class="stag"><span class="si">📋</span>任务时间线</span>
+            <span class="stag"><span class="si">✍️</span>AI生成图文</span>
+            <span class="stag"><span class="si">🔁</span>自动复盘分析</span>
+            <span class="stag"><span class="si">🔀</span>继续/调整/切换</span>
+          </div>
+        </div>
+        <div class="app-frame reveal-scale reveal-d2">
+          <div class="app-chrome">
+            <div class="wdot" style="background:#ef4444"></div>
+            <div class="wdot" style="background:#f59e0b"></div>
+            <div class="wdot" style="background:#10b981"></div>
+            <span class="app-chrome-title">先机参谋 · 执行工作台</span>
+          </div>
+          <div class="app-body">
+            <div class="am5">
+              <div class="am5-hd">
+                <div class="am5-hd-r">
+                  <span class="am5-ttl">AI 执行工作台</span>
+                  <span class="am5-pct">75% 完成</span>
+                </div>
+                <div class="pb-wrap"><div class="pb-fill" style="width:75%"></div></div>
+              </div>
+              <div class="tl">
+                <div class="tl-item" style="--tl-c:#10b981">
+                  <div class="tl-dot"><span class="tl-ck">✓</span></div>
+                  <div class="tl-t">上传实景素材（3 张）</div>
+                </div>
+                <div class="tl-item" style="--tl-c:#10b981">
+                  <div class="tl-dot"><span class="tl-ck">✓</span></div>
+                  <div class="tl-t">AI 生成小红书图文内容</div>
+                </div>
+                <div class="tl-item" style="--tl-c:#111">
+                  <div class="tl-dot"></div>
+                  <div class="tl-t" style="text-decoration:none;color:#333;font-weight:600">发布并录入互动数据</div>
+                </div>
+                <div class="tl-item" style="--tl-c:#e8e8e8;padding-bottom:0">
+                  <div class="tl-dot"></div>
+                  <div class="tl-t" style="text-decoration:none">AI 自动复盘分析</div>
+                </div>
+              </div>
+              <div class="xhs">
+                <div class="xhs-hd">
+                  <div class="xhs-st"><div class="xhs-g"></div><span class="xhs-ttl">小红书图文已就绪</span></div>
+                  <span class="xhs-re">↻ 重新生成</span>
+                </div>
+                <div class="xhs-body">
+                  <div><div class="xhs-fl">标题</div><div class="xhs-fv">租房党必备！7 天把出租屋变成整洁小家 🏠</div></div>
+                  <div><div class="xhs-fl">话题标签</div><div class="xhs-fv">#暑期租房 #收纳整理 #出租屋改造 #搬家收纳</div></div>
+                </div>
+              </div>
+              <div class="rv">
+                <div class="rv-top"><span style="font-size:1.1rem">🟢</span><span class="rv-v">建议：继续放大</span></div>
+                <div class="rv-acts">
+                  <div class="rv-act"><span class="rv-n">→</span><span class="rv-t">互动超预期，情绪共鸣验证成功，建议扩大发布频次</span></div>
+                  <div class="rv-act"><span class="rv-n">→</span><span class="rv-t">下一轮可测试「毕业季搬家」细分场景，复用素材框架</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /stage-panels -->
+  </div>
+</section>
+
+
+<!-- ══════ FEATURES ══════ -->
+<section id="features" class="sec">
+  <div class="wrap">
+    <div class="reveal" style="text-align:center">
+      <div class="section-chip"><span class="pulse-dot"></span>核心功能</div>
+      <h2 class="mega">不一样的地方<br><span class="g-text">在于真正的闭环</span></h2>
+    </div>
+    <div class="feat-grid">
+      <div class="feat-card reveal" style="--ac:var(--vi)">
+        <div class="feat-num">01</div>
+        <div class="feat-ic" style="background:rgba(99,102,241,.12)">🗺️</div>
+        <h3>约束感知机会地图</h3>
+        <p style="font-size:.85rem;color:var(--ink2);line-height:1.6">基于你的真实约束生成个性化机会评估，每个方向配有适配原因 + 风险提醒。</p>
+      </div>
+      <div class="feat-card reveal reveal-d1" style="--ac:var(--cy)">
+        <div class="feat-num">02</div>
+        <div class="feat-ic" style="background:rgba(0,212,255,.1)">📦</div>
+        <h3>8 要素验证任务包</h3>
+        <p style="font-size:.85rem;color:var(--ink2);line-height:1.6">不是报告，是今天就能执行的任务包：目标、假设、行动、指标、止损——一次打包。</p>
+      </div>
+      <div class="feat-card reveal reveal-d2" style="--ac:var(--gr)">
+        <div class="feat-num">03</div>
+        <div class="feat-ic" style="background:rgba(0,255,136,.08)">⚡</div>
+        <h3>判断 → 执行 全链打通</h3>
+        <p style="font-size:.85rem;color:var(--ink2);line-height:1.6">AI 承接素材、生成内容，从"知道方向"直达"发出第一轮实验"，不停在建议层。</p>
+      </div>
+      <div class="feat-card reveal reveal-d3" style="--ac:var(--em)">
+        <div class="feat-num">04</div>
+        <div class="feat-ic" style="background:rgba(245,158,11,.1)">🔄</div>
+        <h3>AI 自动复盘与再决策</h3>
+        <p style="font-size:.85rem;color:var(--ink2);line-height:1.6">回填结果后，AI 给出继续 / 微调 / 切换建议并写出下一步行动——每轮都在进化。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════ COMPARE ══════ -->
+<section id="compare" class="sec">
+  <div class="wrap">
+    <div class="reveal" style="text-align:center;margin-bottom:0">
+      <div class="section-chip"><span class="pulse-dot"></span>对比分析</div>
+      <h2 class="mega">和其他工具<br><span class="g-text">最本质的不同</span></h2>
+    </div>
+    <div class="ctable reveal">
+      <div class="crow head">
+        <div class="cc">功能维度</div>
+        <div class="cc" style="color:var(--vi2);font-weight:800">先机参谋</div>
+        <div class="cc">通用 AI 工具</div>
+      </div>
+      <div class="crow ours">
+        <div class="cc strong">约束感知的机会判断</div>
+        <div class="cc ok">✓ 基于你的约束</div>
+        <div class="cc no">✕ 泛化建议</div>
+      </div>
+      <div class="crow ours">
+        <div class="cc strong">8 要素可执行任务包</div>
+        <div class="cc ok">✓ 今天就能开始</div>
+        <div class="cc no">✕ 停留在报告层</div>
+      </div>
+      <div class="crow ours">
+        <div class="cc strong">从判断到内容生成</div>
+        <div class="cc ok">✓ 全链打通</div>
+        <div class="cc partial">△ 只做单点</div>
+      </div>
+      <div class="crow ours">
+        <div class="cc strong">AI 自动复盘再决策</div>
+        <div class="cc ok">✓ 闭环进化</div>
+        <div class="cc no">✕ 无此功能</div>
+      </div>
+      <div class="crow ours">
+        <div class="cc strong">止损边界 + 风险提醒</div>
+        <div class="cc ok">✓ 明确量化</div>
+        <div class="cc no">✕ 不考虑风险</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════ BARRIER ══════ -->
+<section id="barrier" class="sec">
+  <div class="wrap">
+    <div class="barrier-grid">
+      <div>
+        <div class="section-chip reveal"><span class="pulse-dot"></span>核心壁垒</div>
+        <h2 class="mega reveal">DTDN<br><span class="g-text">预测专家网络</span></h2>
+        <p class="reveal" style="color:var(--ink2);font-size:.95rem;line-height:1.7;margin-bottom:1.5rem">
+          不是一次性大 prompt，而是 6 个专家 Agent 协同推演、带强化学习式路径优化的预测网络。
+        </p>
+        <div class="bpts reveal reveal-d1">
+          <div class="bpt">
+            <div class="bpt-ic" style="background:rgba(99,102,241,.1)">🧠</div>
+            <div>
+              <div class="bpt-ttl">多专家协同架构</div>
+              <div class="bpt-txt">6 Agent 各司其职，协同推演——右侧实时可见。</div>
+            </div>
+          </div>
+          <div class="bpt">
+            <div class="bpt-ic" style="background:rgba(0,255,136,.08)">🔁</div>
+            <div>
+              <div class="bpt-ttl">强化学习式路径优化</div>
+              <div class="bpt-txt">有效路径被强化，无效路径被修正，越跑越准。</div>
+            </div>
+          </div>
+          <div class="bpt">
+            <div class="bpt-ic" style="background:rgba(0,212,255,.08)">📈</div>
+            <div>
+              <div class="bpt-ttl">多轮实验决策机制</div>
+              <div class="bpt-txt">每轮结果反哺下一轮推荐，持续逼近真实经营效果。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="reveal-scale reveal-d2">
+        <div class="dtdn-wrap">
+          <canvas id="dtdn-canvas"></canvas>
+          <div class="dtdn-legend">
+            <span class="dtdn-tag"><span class="dtdn-dot" style="background:#6366f1"></span>市场信号</span>
+            <span class="dtdn-tag"><span class="dtdn-dot" style="background:#00d4ff"></span>类目知识</span>
+            <span class="dtdn-tag"><span class="dtdn-dot" style="background:#00ff88"></span>约束感知</span>
+            <span class="dtdn-tag"><span class="dtdn-dot" style="background:#a855f7"></span>机会判断</span>
+            <span class="dtdn-tag"><span class="dtdn-dot" style="background:#f59e0b"></span>情绪分析</span>
+            <span class="dtdn-tag"><span class="dtdn-dot" style="background:#ef4444"></span>复盘修正</span>
+          </div>
+          <div class="rl-strip">
+            <div class="rl-lbl">强化学习式路径优化机制</div>
+            <div class="rl-txt">有效路径被强化 · 无效路径被修正 · 系统越跑越准</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════ VALUES ══════ -->
+<section id="values" class="sec">
+  <div class="wrap">
+    <div class="reveal" style="text-align:center;margin-bottom:0">
+      <div class="section-chip" style="margin:0 auto 1.2rem;display:inline-flex"><span class="pulse-dot"></span>产品理念</div>
+      <h2 class="mega">我们相信</h2>
+      <p class="sub" style="margin:0 auto">先机参谋不是下一个文案工具。它要成为一个会随着每一轮实验持续进化的增长决策 Agent。</p>
+    </div>
+    <div class="vcards">
+      <div class="vcard reveal">
+        <div class="vcard-num">01</div>
+        <div class="vic">⚖️</div>
+        <h3>公平的判断能力</h3>
+        <p style="font-size:.85rem;color:var(--ink2);line-height:1.65">小经营者也应拥有专业策略团队的判断能力——先机参谋是这种能力的民主化。</p>
+      </div>
+      <div class="vcard reveal reveal-d1">
+        <div class="vcard-num">02</div>
+        <div class="vic">🔬</div>
+        <h3>行动优先于报告</h3>
+        <p style="font-size:.85rem;color:var(--ink2);line-height:1.65">真实的实验、真实的结果、真实的修正，才能缩小不确定性。报告不能带来增长。</p>
+      </div>
+      <div class="vcard reveal reveal-d2">
+        <div class="vcard-num">03</div>
+        <div class="vic">🚀</div>
+        <h3>越用越聪明</h3>
+        <p style="font-size:.85rem;color:var(--ink2);line-height:1.65">目标不是押中一次，而是帮你做出更聪明的下一步。每一轮实验让系统更了解你的生意。</p>
+      </div>
+    </div>
+    <div class="qstrip reveal">
+      <p class="qtext">
+        先机参谋不是告诉用户写什么，<br>
+        而是帮助用户决定<em>现在先做什么</em>、为什么做，<br>
+        以及<em>下一轮怎么做</em>。
+      </p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══════ CTA ══════ -->
+<section id="cta" class="sec">
+  <div class="wrap">
+    <div class="cta-inner reveal">
+      <div class="section-chip" style="margin:0 auto 1.2rem;display:inline-flex"><span class="pulse-dot"></span>开始你的第一轮实验</div>
+      <h2>给你的生意一个<br>更聪明的先手判断</h2>
+      <p>填写经营画像，让先机参谋为你生成专属的营销机会地图。</p>
+      <div class="cta-btns">
+        <a href="#" class="btn-p" style="font-size:1.1rem;padding:.95rem 2.8rem">立即体验 Demo</a>
+        <a href="#flow" class="btn-s" style="font-size:1.1rem;padding:.95rem 2.8rem">查看产品演示</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<footer>
+  <p>先机参谋 · 面向资源有限的小经营者的增长决策 Agent · 数智电商赛道参赛作品 © 2026</p>
+</footer>
+
+
+<script>
+/* ─── Scroll Progress ─── */
+const prog=document.getElementById('prog');
+window.addEventListener('scroll',()=>{
+  const s=document.documentElement.scrollTop;
+  const h=document.documentElement.scrollHeight-window.innerHeight;
+  prog.style.width=(s/h*100)+'%';
+},{passive:true});
+
+/* ─── Stage Switch ─── */
+function sw(idx){
+  document.querySelectorAll('.stab').forEach((t,i)=>t.classList.toggle('on',i===idx));
+  document.querySelectorAll('.sp').forEach((p,i)=>p.classList.toggle('on',i===idx));
+}
+
+/* ─── Reveal on Scroll ─── */
+const ro=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');ro.unobserve(e.target);}});
+},{threshold:0.08});
+document.querySelectorAll('.reveal,.reveal-scale').forEach(el=>ro.observe(el));
+
+/* ─── Hero Canvas Particles ─── */
+(function(){
+  const canvas=document.getElementById('hero-canvas');
+  const ctx=canvas.getContext('2d');
+  let W,H,pts=[];
+  const N=90;
+  const COLORS=['rgba(99,102,241,','rgba(0,212,255,','rgba(0,255,136,','rgba(168,85,247,'];
+
+  function resize(){W=canvas.width=canvas.offsetWidth;H=canvas.height=canvas.offsetHeight;}
+  window.addEventListener('resize',()=>{resize();init();});
+  resize();
+
+  function rand(a,b){return a+Math.random()*(b-a);}
+  function init(){
+    pts=[];
+    for(let i=0;i<N;i++){
+      const c=COLORS[Math.floor(Math.random()*COLORS.length)];
+      pts.push({
+        x:rand(0,W),y:rand(0,H),
+        vx:rand(-0.3,0.3),vy:rand(-0.3,0.3),
+        r:rand(1.5,3.5),
+        color:c,
+        alpha:rand(0.3,0.8),
+      });
+    }
+  }
+  init();
+
+  let mouseX=W/2,mouseY=H/2;
+  document.addEventListener('mousemove',e=>{
+    const r=canvas.getBoundingClientRect();
+    mouseX=e.clientX-r.left;mouseY=e.clientY-r.top;
+  });
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    // connections
+    for(let i=0;i<pts.length;i++){
+      for(let j=i+1;j<pts.length;j++){
+        const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if(d<140){
+          ctx.beginPath();
+          ctx.moveTo(pts[i].x,pts[i].y);
+          ctx.lineTo(pts[j].x,pts[j].y);
+          ctx.strokeStyle=`rgba(99,102,241,${(1-d/140)*0.15})`;
+          ctx.lineWidth=0.5;
+          ctx.stroke();
+        }
+      }
+    }
+    // mouse connections
+    pts.forEach(p=>{
+      const dx=p.x-mouseX,dy=p.y-mouseY;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      if(d<180){
+        ctx.beginPath();
+        ctx.moveTo(p.x,p.y);
+        ctx.lineTo(mouseX,mouseY);
+        ctx.strokeStyle=`rgba(0,212,255,${(1-d/180)*0.3})`;
+        ctx.lineWidth=0.6;
+        ctx.stroke();
+      }
+    });
+    // dots
+    pts.forEach(p=>{
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=p.color+p.alpha+')';
+      ctx.shadowBlur=8;
+      ctx.shadowColor=p.color+'0.5)';
+      ctx.fill();
+      ctx.shadowBlur=0;
+      // move
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0||p.x>W)p.vx*=-1;
+      if(p.y<0||p.y>H)p.vy*=-1;
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ─── DTDN Canvas ─── */
+(function(){
+  const canvas=document.getElementById('dtdn-canvas');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  let W,H;
+
+  const nodes=[
+    {label:'市场信号',color:'#6366f1',x:.15,y:.25},
+    {label:'类目知识',color:'#00d4ff',x:.5,y:.1},
+    {label:'约束感知',color:'#00ff88',x:.85,y:.25},
+    {label:'机会判断',color:'#a855f7',x:.5,y:.5},
+    {label:'情绪分析',color:'#f59e0b',x:.2,y:.75},
+    {label:'复盘修正',color:'#ef4444',x:.8,y:.75},
+  ];
+
+  const edges=[
+    [0,3],[1,3],[2,3],[3,4],[3,5],[0,1],[1,2],[4,5]
+  ];
+
+  let pulses=[];
+  edges.forEach((e,i)=>{
+    setTimeout(()=>{
+      pulses.push({edge:i,t:Math.random(),speed:0.004+Math.random()*0.004});
+    },i*300);
+  });
+
+  function resize(){
+    W=canvas.width=canvas.offsetWidth;
+    H=canvas.height=canvas.offsetHeight;
+  }
+  resize();
+  const ro2=new ResizeObserver(resize);
+  ro2.observe(canvas);
+
+  function npos(n){return{x:n.x*W,y:n.y*H};}
+
+  let tick=0;
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    tick++;
+
+    // edges
+    edges.forEach(([a,b])=>{
+      const pa=npos(nodes[a]),pb=npos(nodes[b]);
+      ctx.beginPath();
+      ctx.moveTo(pa.x,pa.y);
+      ctx.lineTo(pb.x,pb.y);
+      ctx.strokeStyle='rgba(99,102,241,0.2)';
+      ctx.lineWidth=1;
+      ctx.stroke();
+    });
+
+    // pulses
+    pulses.forEach(p=>{
+      const [a,b]=edges[p.edge];
+      const pa=npos(nodes[a]),pb=npos(nodes[b]);
+      const x=pa.x+(pb.x-pa.x)*p.t;
+      const y=pa.y+(pb.y-pa.y)*p.t;
+      const nc=nodes[a].color;
+      const grad=ctx.createRadialGradient(x,y,0,x,y,7);
+      grad.addColorStop(0,nc);
+      grad.addColorStop(1,'transparent');
+      ctx.beginPath();
+      ctx.arc(x,y,5,0,Math.PI*2);
+      ctx.fillStyle=grad;
+      ctx.fill();
+      p.t+=p.speed;
+      if(p.t>1)p.t=0;
+    });
+
+    // nodes
+    nodes.forEach(n=>{
+      const pos=npos(n);
+      const r=20+Math.sin(tick*0.04+n.x*10)*2;
+      // glow
+      const grd=ctx.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,r+8);
+      grd.addColorStop(0,n.color+'80');
+      grd.addColorStop(1,'transparent');
+      ctx.beginPath();
+      ctx.arc(pos.x,pos.y,r+8,0,Math.PI*2);
+      ctx.fillStyle=grd;
+      ctx.fill();
+      // circle
+      ctx.beginPath();
+      ctx.arc(pos.x,pos.y,r,0,Math.PI*2);
+      ctx.fillStyle=n.color+'22';
+      ctx.strokeStyle=n.color;
+      ctx.lineWidth=1.5;
+      ctx.fill();
+      ctx.stroke();
+      // label
+      ctx.fillStyle='rgba(255,255,255,0.85)';
+      ctx.font=`bold ${Math.max(9,W/40)}px -apple-system,sans-serif`;
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.fillText(n.label,pos.x,pos.y);
+    });
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
